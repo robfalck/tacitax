@@ -62,7 +62,7 @@ COLUMN_T_GROUP = """
 """
 
 WORDMARK_BLOCK = """
-  <text x="415" y="390"
+  <text x="360" y="390"
         font-family="'Inter', 'Space Grotesk', 'Montserrat', 'Helvetica Neue', Arial, sans-serif"
         font-size="250"
         font-weight="600"
@@ -146,7 +146,7 @@ def main() -> None:
         text_sw = "0"
 
     if args.full:
-        vb_w, vb_h = 1140, 512
+        vb_w, vb_h = 1085, 512
         corner = 0
         tx = -48
         wordmark = WORDMARK_BLOCK.format(
