@@ -6,8 +6,8 @@
 _across_ nonlinear solves in JAX. [asdex](https://github.com/adrhill/asdex) provides structural
 Jacobian and Hessian sparsity and coloring, which is useful with sparse optimization tools like
 [cyipopt](https://github.com/mechmotum/cyipopt) or [unopy](https://github.com/cvanaret/Uno).
-But on its own, `asdex` cannot see the true sparsity through a nonlinear solve, because the
-solver's iterations appear to couple everything to everything.
+But on its own, `asdex` cannot see the sparsity inside a nonlinear solve, or of many solves batched
+with `vmap`, because the solver's iterations appear to couple everything to everything.
 
 Inspired by [ImplicitAD.jl](https://github.com/byuflowlab/ImplicitAD.jl), `tacitax` combines
 `asdex` with nonlinear solvers, either your own or those in optimistix, to allow efficient
@@ -15,7 +15,7 @@ coloring of Jacobians and Hessians across implicit calculations.
 
 Wrap a solver and its residual with `implicit`, and JAX differentiates the equations instead
 of the iterations. Sparse Jacobians and Hessians can then be detected *across* the solve,
-which tracing the solver cannot do.
+including the structure inside it, which tracing the solver cannot do.
 
 ```
 pip install tacitax
@@ -53,40 +53,50 @@ with jax.enable_x64(True):
 
 ## What it finds
 
-asdex can draw the pattern. Here are five of those solves, with two inputs and two outputs each:
+asdex can draw the pattern. Here one Newton solver handles ten unknowns at once. The equations fall
+into four groups that share nothing, but the solver doesn't know that:
 
 ```python
 import asdex
 from tacitax import jacobian_sparsity
 
 
-def five_solves(x):
-    return jax.vmap(f)(x.reshape(5, 2)).ravel()
+def grouped(u, x):  # ten unknowns, in groups of 4, 3, 2 and 1
+    groups = jnp.split(u, [4, 7, 9])
+    return jnp.concatenate([4 * v + v**3 + jnp.roll(v, 1) for v in groups]) - x
 
 
+def solve_grouped(x):
+    def step(_, u):
+        return u - jnp.linalg.solve(jax.jacfwd(grouped)(u, x), grouped(u, x))
+
+    return jax.lax.fori_loop(0, 10, step, jnp.zeros(10))
+
+
+h = implicit(solve_grouped, grouped)
 with jax.enable_x64(True):
-    pattern = jacobian_sparsity(five_solves, jnp.ones(10))
+    pattern = jacobian_sparsity(h, jnp.ones(10))
     print(asdex.jacobian_coloring_from_sparsity(pattern))
 ```
 
 ```
-ColoredPattern(10×10, nnz=20, sparsity=80.0%, JVP, 2 colors)
-  2 JVPs (instead of 10 VJPs or 10 JVPs)
-● ● ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅   ● ●
-● ● ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅   ● ●
-⋅ ⋅ ● ● ⋅ ⋅ ⋅ ⋅ ⋅ ⋅   ● ●
-⋅ ⋅ ● ● ⋅ ⋅ ⋅ ⋅ ⋅ ⋅   ● ●
-⋅ ⋅ ⋅ ⋅ ● ● ⋅ ⋅ ⋅ ⋅   ● ●
-⋅ ⋅ ⋅ ⋅ ● ● ⋅ ⋅ ⋅ ⋅ → ● ●
-⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ● ● ⋅ ⋅   ● ●
-⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ● ● ⋅ ⋅   ● ●
-⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ● ●   ● ●
-⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ● ●   ● ●
+ColoredPattern(10×10, nnz=30, sparsity=70.0%, JVP, 4 colors)
+  4 JVPs (instead of 10 VJPs or 10 JVPs)
+● ● ● ● ⋅ ⋅ ⋅ ⋅ ⋅ ⋅   ● ● ● ●
+● ● ● ● ⋅ ⋅ ⋅ ⋅ ⋅ ⋅   ● ● ● ●
+● ● ● ● ⋅ ⋅ ⋅ ⋅ ⋅ ⋅   ● ● ● ●
+● ● ● ● ⋅ ⋅ ⋅ ⋅ ⋅ ⋅   ● ● ● ●
+⋅ ⋅ ⋅ ⋅ ● ● ● ⋅ ⋅ ⋅   ● ● ● ⋅
+⋅ ⋅ ⋅ ⋅ ● ● ● ⋅ ⋅ ⋅ → ● ● ● ⋅
+⋅ ⋅ ⋅ ⋅ ● ● ● ⋅ ⋅ ⋅   ● ● ● ⋅
+⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ● ● ⋅   ● ● ⋅ ⋅
+⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ● ● ⋅   ● ● ⋅ ⋅
+⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ⋅ ●   ● ⋅ ⋅ ⋅
 ```
 
-On the left is the Jacobian. No solve depends on another's inputs, so it is block diagonal. On the
-right is what gets computed: columns that share no rows are combined, which leaves two. With 100
-solves there are still only two.
+On the left is the Jacobian. Each group depends only on its own inputs, so it is block diagonal. On
+the right is what gets computed: columns that share no rows are combined, which leaves four. Adding
+more groups adds no products, unless one is larger than the rest.
 
 Without tacitax, asdex traces the solver's iterations and has to assume that every output depends
 on every input. Nothing can be combined:
@@ -105,6 +115,12 @@ ColoredPattern(10×10, nnz=100, sparsity=0.0%, JVP, 10 colors)
 ● ● ● ● ● ● ● ● ● ●   ● ● ● ● ● ● ● ● ● ●
 ● ● ● ● ● ● ● ● ● ●   ● ● ● ● ● ● ● ● ● ●
 ```
+
+**If your solves are small and independent, you may not need tacitax.** Run them with `jax.lax.map`
+instead of `vmap`, and asdex 1.0 finds the blocks by itself. That includes the Sellar chain below.
+`lax.map` runs the solves one at a time, but you can use it only to find the pattern, and compute with
+`vmap`. asdex still treats each solve as dense inside. tacitax works with `vmap` directly, and also
+finds the structure inside each solve.
 
 ## Using Newton solvers from Optimistix
 

@@ -34,6 +34,9 @@ operations. In a solver, that path runs through a loop and dense linear algebra,
 everything appears to depend on everything. A custom derivative rule doesn't help, because
 detection traces the original function, not the rule.
 
+The same happens to independent solves batched with `vmap`, because they run in one loop. With
+`jax.lax.map`, asdex 1.0 does keep them apart, but still treats each solve as dense inside.
+
 ## The Jacobian pattern
 
 For detection only, tacitax replaces each solve with a simple function that has the right
