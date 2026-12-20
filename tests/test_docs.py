@@ -5,7 +5,10 @@ import warnings
 from pathlib import Path
 
 import jax
+import jax.numpy as jnp
 import pytest
+
+from tacitax import implicit
 
 ROOT = Path(__file__).parents[1]
 # The README links to files by full URL, so that the links also work on PyPI.
@@ -37,8 +40,10 @@ def test_examples_run(page, capsys):
     with jax.enable_x64(False), warnings.catch_warnings():
         warnings.filterwarnings("error", message="Explicitly requested dtype")
         run_blocks(page, namespace)
-    # Whatever the examples print is shown on the page.
-    assert capsys.readouterr().out.strip() in page.read_text(encoding="utf-8")
+    # Whatever the examples print is shown on the page. asdex prints U+22C5 for a zero, but Consolas
+    # lacks it and the columns go out of line on GitHub, so the pages show U+00B7 instead.
+    printed = capsys.readouterr().out.strip().replace("\u22c5", "\u00b7")
+    assert printed in page.read_text(encoding="utf-8")
 
 
 def run_blocks(page, namespace):
@@ -61,3 +66,25 @@ def test_links_resolve(page):
         path = (base / name) if name else page
         assert path.exists(), target
         assert not anchor or anchor in anchors(path), target
+
+
+@pytest.mark.parametrize("mode", ["fwd", "rev"])
+def test_documented_gmres_returns_nan_when_unconverged(mode):
+    namespace = {"_check": check}
+    with jax.enable_x64(False):
+        run_blocks(ROOT / "docs" / "implicit-solves.md", namespace)
+
+    def unchecked(matvec, b):
+        return jax.scipy.sparse.linalg.gmres(matvec, b, tol=1e-12, atol=1e-12)[0]
+
+    def product(linear_solver):
+        # On a cyclic shift, restarted GMRES makes no progress.
+        f = implicit(
+            lambda x: jnp.roll(x, -1), lambda u, x: jnp.roll(u, 1) - x, linear_solver=linear_solver
+        )
+        x, v = jnp.ones(50), jnp.zeros(50).at[3].set(1.0)
+        return jax.jvp(f, (x,), (v,))[1] if mode == "fwd" else jax.vjp(f, x)[1](v)[0]
+
+    assert not jnp.allclose(product(unchecked), product(None))
+    assert jnp.isfinite(product(unchecked)).all()
+    assert jnp.isnan(product(namespace["gmres"])).all()

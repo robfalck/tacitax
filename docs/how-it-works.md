@@ -78,9 +78,9 @@ print(jacobian_sparsity(f, jnp.ones(3)))
 
 ```
 SparsityPattern(3×3, nnz=4, sparsity=55.6%)
-● ⋅ ⋅
-● ● ⋅
-⋅ ⋅ ●
+● · ·
+● ● ·
+· · ●
 ```
 
 Each unknown is matched with its own equation. Equation 2 contains unknown 1, so unknown 2 points to
