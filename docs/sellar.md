@@ -4,7 +4,7 @@ The Sellar problem is a small, standard test of multidisciplinary optimization. 
 depend on each other's output, so evaluating a design means solving for both at once. This page
 links many of them into one optimization, where most of the derivatives are zero.
 
-The complete program is [`tacitax.examples.sellar`](../src/tacitax/examples/sellar.py). The code
+The complete program is [`tacitax.examples.sellar`](../tacitax/examples/sellar.py). The code
 here is its core.
 
 ## One station
