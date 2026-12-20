@@ -18,7 +18,7 @@ FILLS = {
     "white": "#FFFFFF",
     "off-white": "#F1F5F9",
     "navy": "#000080",
-    "muted-navy": "#1B2D55",  # the same hue as midnight-navy
+    "muted-navy": "#3A4F7A",  # close to the hue of midnight-navy
     "midnight-navy": "#0B1324",  # the outline, and the dark version's background
 }
 
