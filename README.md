@@ -119,8 +119,8 @@ ColoredPattern(10×10, nnz=100, sparsity=0.0%, JVP, 10 colors)
 **If your solves are small and independent, you may not need tacitax.** Run them with `jax.lax.map`
 instead of `vmap`, and asdex 1.0 finds the blocks by itself. That includes the Sellar chain below.
 `lax.map` runs the solves one at a time, but you can use it only to find the pattern, and compute with
-`vmap`. asdex still treats each solve as dense inside. tacitax works with `vmap` directly, and also
-finds the structure inside each solve.
+`vmap`. asdex still treats each solve as dense inside. tacitax works with either one, and also finds
+the structure inside each solve.
 
 ## Using Newton solvers from Optimistix
 

@@ -154,12 +154,66 @@ def test_pattern_of_nested_solves():
     np.testing.assert_array_equal(pattern, np.kron(np.eye(2), np.ones((3, 3))).astype(bool))
 
 
-def test_pattern_inside_scan_is_conservative():
+def test_pattern_inside_while_loop_is_conservative():
     def fn(x):
-        return jax.lax.scan(lambda c, _: (block(c), None), x, None, length=2)[0]
+        return jax.lax.while_loop(lambda s: s[1] < 2, lambda s: (lower(s[0]), s[1] + 1), (x, 0))[0]
+
+    with pytest.warns(UserWarning, match="while"):
+        pattern = jacobian_sparsity(fn, X)
+    assert dense_pattern(pattern).all()
+
+
+@pytest.mark.filterwarnings("error:Implicit solve inside")
+@pytest.mark.parametrize("batch_size", [None, 2])
+def test_pattern_under_lax_map(batch_size):
+    def fn(x):
+        return jax.lax.map(lower, x.reshape(5, 3), batch_size=batch_size).ravel()
+
+    x = jnp.linspace(0.1, 1.5, 15)
+    expected = np.kron(np.eye(5), np.tril(np.ones((3, 3)))).astype(bool)
+    np.testing.assert_array_equal(dense_pattern(jacobian_sparsity(fn, x)), expected)
+    jac = jax.jit(jacobian(fn, x, output_format="dense"))
+    np.testing.assert_allclose(jac(x), jax.jacfwd(fn)(x), atol=1e-11)
+
+
+@pytest.mark.filterwarnings("error:Implicit solve inside")
+@pytest.mark.parametrize("reverse", [False, True])
+def test_pattern_of_scan_with_carry(reverse):
+    # Marching: each step's result depends on its own input and on those of earlier steps.
+    def fn(x):
+        def step(carry, row):
+            carry = lower(carry + row)
+            return carry, carry
+
+        return jax.lax.scan(step, jnp.zeros(3), x.reshape(4, 3), reverse=reverse)[1].ravel()
+
+    steps = np.tril(np.ones((4, 4)))
+    expected = np.kron(steps.T if reverse else steps, np.tril(np.ones((3, 3)))).astype(bool)
+    x = jnp.linspace(0.1, 1.5, 12)
+    np.testing.assert_array_equal(dense_pattern(jacobian_sparsity(fn, x)), expected)
+    np.testing.assert_array_equal(np.abs(np.asarray(jax.jacfwd(fn)(x))) > 1e-12, expected)
+
+
+@pytest.mark.filterwarnings("error:Implicit solve inside")
+def test_fixed_index_array_under_lax_map():
+    order = jnp.array([2, 0, 1])
+    picked = implicit(lambda x, i: x[i] ** 2, lambda u, x, i: u - x[i] ** 2)
+    x = jnp.linspace(0.1, 1.5, 6)
+    pattern = jacobian_sparsity(
+        lambda x: jax.lax.map(lambda v: picked(v, order), x.reshape(2, 3)).ravel(), x
+    )
+    expected = np.kron(np.eye(2), np.eye(3)[order]).astype(bool)
+    np.testing.assert_array_equal(dense_pattern(pattern), expected)
+
+
+def test_solve_with_changing_integer_in_scan_is_conservative():
+    f = implicit(lambda x, i: x * i, lambda u, x, i: u - x * i)
+
+    def fn(x):
+        return jax.lax.map(lambda a: f(*a), (x.reshape(2, 3), jnp.arange(1, 3))).ravel()
 
     with pytest.warns(UserWarning, match="scan"):
-        pattern = jacobian_sparsity(fn, X)
+        pattern = jacobian_sparsity(fn, jnp.ones(6))
     assert dense_pattern(pattern).all()
 
 

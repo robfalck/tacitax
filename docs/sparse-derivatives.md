@@ -182,8 +182,9 @@ This is [asdex issue 194](https://github.com/adrhill/asdex/issues/194).
 
 - **The coupling is real.** Marching through a trajectory makes every state depend on all
   earlier inputs. Make segment start states variables with continuity constraints instead.
-- **The solve is inside `scan`, `while_loop` or `cond`.** Its outputs are assumed to depend on
-  everything entering the loop, with a warning. Use `vmap` where the solves are independent.
+- **The solve is inside `while_loop` or `cond`.** Its outputs are assumed to depend on
+  everything entering the loop, with a warning. `vmap`, `scan` and `lax.map` don't have this
+  problem, unless a solve in a `scan` takes an integer that changes between iterations.
 - **The solver isn't wrapped.** Without `implicit`, its iterations are traced as they are.
 - **The residual uses an operation asdex treats conservatively**, such as a linear solve.
 
