@@ -50,8 +50,9 @@ def implicit(
     linear_solver : callable, optional
         ``linear_solver(A, b) -> x`` on flat vectors, also used for the transposed system.
         ``A`` is the matrix from ``drdy`` if given, and otherwise a function computing
-        matrix-vector products. By default the matrix is dense and LU factored once per
-        linearization.
+        matrix-vector products. If it stops before converging, derivatives are wrong without
+        an error, so return NaN in that case. By default the matrix is dense and LU factored
+        once per linearization.
     has_aux : bool
         If True, ``solve`` returns ``(u, aux)`` and so does the result. Use it to report
         convergence, for example ``aux = {"converged": ok, "iterations": i}``. ``aux`` is

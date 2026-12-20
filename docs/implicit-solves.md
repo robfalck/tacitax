@@ -154,15 +154,27 @@ Pass `linear_solver` to avoid forming the matrix. It receives a function computi
 matrix-vector product, and a right-hand side. It is also used for the transposed system in
 reverse mode.
 
+**An iterative solver that stops early gives wrong derivatives without any error.** JAX's `gmres`
+doesn't report whether it converged, so check the result yourself. This one returns NaN if the
+error left in the equations is too large:
+
 ```python
 def gmres(matvec, b):
-    return jax.scipy.sparse.linalg.gmres(matvec, b, tol=1e-12, atol=1e-12)[0]
+    v, _ = jax.scipy.sparse.linalg.gmres(matvec, b, tol=1e-12, atol=1e-12)
+    converged = jnp.linalg.norm(matvec(v) - b) <= 1e-8 * jnp.linalg.norm(b)
+    return jnp.where(converged, v, jnp.nan)
 
 
 large = implicit(solve, residual, linear_solver=gmres)
 with jax.enable_x64(True):
     bool(jnp.allclose(jax.jacrev(large)(x, 2.0), jax.jacrev(f)(x, 2.0)))  # => True
 ```
+
+These tolerances need 64-bit numbers. Loosen them for 32-bit, or every result may be NaN.
+
+Large systems usually need a preconditioner to converge, which `gmres` takes as `M`. In reverse
+mode it has to suit the transposed system too. If you can't find a good one, use a
+[sparse direct solver](#sparse-direct-solvers) instead.
 
 This affects derivatives only. How `solve` does its own linear algebra is up to you.
 
@@ -207,6 +219,34 @@ with jax.enable_x64(True):
 
 The matrix may then be anything with `shape`, `@` and `.T`. With `drdy=jacobian(...)`, the solver
 receives a sparse `BCOO` matrix.
+
+### Sparse direct solvers
+
+A direct solver has no iterations to converge. JAX's own `spsolve` can't be batched, so it fails
+under `jax.jacfwd` and `jax.jacrev`. SciPy's works through a callback, which runs on the CPU:
+
+```python
+import numpy as np
+from scipy.sparse import csc_matrix
+from scipy.sparse.linalg import spsolve
+
+
+def sparse_direct(A, b):
+    def host(data, indices, b):
+        matrix = csc_matrix((data, np.asarray(indices).T), shape=(b.size, b.size))
+        return spsolve(matrix, np.asarray(b))
+
+    return jax.pure_callback(host, b, A.data, A.indices, b, vmap_method="sequential")
+
+
+with jax.enable_x64(True):
+    direct = implicit(
+        solve, residual, drdy=jacobian(residual, x, x, 2.0), linear_solver=sparse_direct
+    )
+    bool(jnp.allclose(jax.jacrev(direct)(x, 2.0), jax.jacrev(f)(x, 2.0)))  # => True
+```
+
+This version factors the matrix again for each right-hand side.
 
 ### Forward or reverse?
 

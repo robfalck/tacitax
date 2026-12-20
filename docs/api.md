@@ -15,7 +15,7 @@ Returns a version of `solve` differentiated through `residual`.
 | `solve` | `solve(*args) -> u`, or `(u, aux)` with `has_aux=True`. Must be traceable by JAX. |
 | `residual` | `residual(u, *args) -> r`, with as many entries as `u`. |
 | `drdy` | `drdy(u, *args) -> A`, the exact residual Jacobian with respect to `u`. By default, forward-mode AD. See [forward or reverse](implicit-solves.md#forward-or-reverse). |
-| `linear_solver` | `linear_solver(A, b) -> x` on flat vectors. Also used for the transposed system. `A` is the matrix from `drdy` if given, otherwise a matrix-vector function. By default the matrix is dense and LU factored. |
+| `linear_solver` | `linear_solver(A, b) -> x` on flat vectors. Also used for the transposed system. `A` is the matrix from `drdy` if given, otherwise a matrix-vector function. If it is iterative, [check that it converged](implicit-solves.md#large-systems). By default the matrix is dense and LU factored. |
 | `has_aux` | Whether `solve` also returns auxiliary output. It is not differentiated. |
 
 The returned function raises `ValueError` if the residual and solution differ in size.
