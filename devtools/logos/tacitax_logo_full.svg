@@ -4,7 +4,7 @@
   <title>Tacitax Logo</title>
   <!-- No background -->
 
-  <g fill="#FFFFFF"
+  <g fill="#F1F5F9"
      stroke="#0B1324"
      stroke-width="4"
      stroke-linejoin="round"
@@ -58,7 +58,7 @@
              H 170 V 404 C 170 396, 174 390, 182 390 Z"/>
   </g>
 
-  <path fill="#FFFFFF"
+  <path fill="#F1F5F9"
         stroke="#0B1324"
         stroke-width="4"
         stroke-linejoin="round"
