@@ -15,9 +15,9 @@ Don't edit the files by hand. Change [`logo.py`](../logo.py), then run these fro
 repository. They need [pixi](https://pixi.sh), which installs everything else, including the font.
 
 ```
-pixi run logo devtools/logos/tacitax_logo.svg --transparent --fill deep-navy
+pixi run logo devtools/logos/tacitax_logo.svg --transparent --fill muted-navy
 pixi run logo devtools/logos/tacitax_logo_dark.svg --transparent
-pixi run logo devtools/logos/tacitax_logo_full.svg --full --transparent --fill deep-navy
+pixi run logo devtools/logos/tacitax_logo_full.svg --full --transparent --fill muted-navy
 pixi run logo devtools/logos/tacitax_logo_full_dark.svg --full --transparent
 ```
 
