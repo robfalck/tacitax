@@ -23,9 +23,9 @@ FILLS = {
 }
 
 COLUMN_T_GROUP = """
-  <g fill="{col_fill}"
-     stroke="{col_stroke}"
-     stroke-width="{col_sw}"
+  <g fill="{fill}"
+     stroke="{stroke}"
+     stroke-width="{stroke_width}"
      stroke-linejoin="round"
      stroke-linecap="round">
 
@@ -79,9 +79,9 @@ COLUMN_T_GROUP = """
 """
 
 WORDMARK_BLOCK = """
-  <path fill="{text_fill}"
-        stroke="{text_stroke}"
-        stroke-width="{text_sw}"
+  <path fill="{fill}"
+        stroke="{stroke}"
+        stroke-width="{stroke_width}"
         stroke-linejoin="round"
         d="{outline}"/>
 """
@@ -152,23 +152,25 @@ def main() -> None:
     parser.add_argument(
         "--light",
         action="store_true",
-        help="Generate the light-mode thin black outline version on white (default: dark mode).",
+        help="Generate the version for light pages, on white (default: for dark pages).",
     )
     parser.add_argument(
         "--transparent",
         action="store_true",
-        help="Leave out the background. On light pages, also use --light or a dark --fill.",
+        help="Leave out the background.",
     )
     parser.add_argument(
         "--fill",
         choices=FILLS,
-        default="off-white",
-        help="Color inside the column and letters (default: off-white).",
+        help="Color of the column and letters (default: muted-navy with --light, else off-white). "
+        "With --light, the pale colors and none get an outline.",
     )
     args = parser.parse_args()
 
     if args.size <= 0:
         parser.error("--size must be a positive integer")
+    if args.fill is None:
+        args.fill = "muted-navy" if args.light else "off-white"
     if args.fill == "none" and not args.light:
         parser.error("--fill none needs --light, because the dark version has no outline")
 
@@ -180,19 +182,11 @@ def main() -> None:
     elif suffix not in {".svg", ".png"}:
         parser.error(f"Unsupported output suffix '{suffix}'. Use .svg, .png, or omit the suffix.")
 
-    col_fill = text_fill = FILLS[args.fill]
-    if args.light:
-        bg = "#FFFFFF"
-        col_stroke = "#0B1324"
-        col_sw = "4"
-        text_stroke = "#0B1324"
-        text_sw = "4"
-    else:
-        bg = "#0B1324"
-        col_stroke = "none"
-        col_sw = "0"
-        text_stroke = "none"
-        text_sw = "0"
+    fill = FILLS[args.fill]
+    bg = "#FFFFFF" if args.light else FILLS["midnight-navy"]
+    # Pale colors need an outline to show up on a light page.
+    outlined = args.light and args.fill in {"none", "white", "off-white"}
+    stroke, stroke_width = (FILLS["midnight-navy"], 4) if outlined else ("none", 0)
 
     if args.full:
         outline, right = outline_text("acitax")
@@ -201,9 +195,9 @@ def main() -> None:
         corner = 0
         wordmark = WORDMARK_BLOCK.format(
             outline=outline,
-            text_fill=text_fill,
-            text_stroke=text_stroke,
-            text_sw=text_sw,
+            fill=fill,
+            stroke=stroke,
+            stroke_width=stroke_width,
         )
         out_h = args.size
         out_w = round(args.size * (vb_w / vb_h))
@@ -219,10 +213,10 @@ def main() -> None:
 
     column = COLUMN_T_GROUP.format(
         # Without an outline, overlap the base so that no gap shows between them.
-        shaft_bottom=390 if args.light else 394,
-        col_fill=col_fill,
-        col_stroke=col_stroke,
-        col_sw=col_sw,
+        shaft_bottom=390 if outlined else 394,
+        fill=fill,
+        stroke=stroke,
+        stroke_width=stroke_width,
     )
 
     svg_content = (

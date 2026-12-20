@@ -85,7 +85,7 @@ fonttools = "*"
 bump = "uv version --frozen --bump"
 build = "uv build"
 ruff = "ruff"
-logo = { cmd = "python devtools/logo.py", depends-on = ["_devtools"] }
+logo = { cmd = "python devtools/logos/logo.py", depends-on = ["_devtools"] }
 release-notes = { cmd = "python devtools/make_release_notes.py", depends-on = ["_devtools"] }
 
 # Stops the tasks above if the devtools folder is missing. The underscore hides it from lists.
