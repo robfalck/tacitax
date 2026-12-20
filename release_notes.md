@@ -1,4 +1,38 @@
 ***********************************
+# Release Notes for tacitax 0.0.2
+
+Dec 20, 2026
+
+tacitax 0.0.2 finds the sparsity of implicit solves inside `jax.lax.map` and `jax.lax.scan`. Before,
+a loop that contained a solve was assumed to be dense. `lax.map` now gives the same patterns as `vmap`,
+and loops that carry state from one step to the next, such as time marching, keep their structure too.
+
+The documentation is also clearer about when asdex alone is enough, and shows how to check a pattern.
+
+The public interface has not changed. It still requires Python 3.12 or later and JAX 0.11.
+
+## New Features
+
+- Keep the sparsity of solves inside `lax.scan` and `lax.map` [#13](https://github.com/robfalck/tacitax/pull/13)
+
+## Bug Fixes
+
+N/A
+
+## Known Limitations
+
+- Solves inside `while_loop` or `cond` are still assumed to depend on everything entering the loop, with a warning. So are solves in a `scan` that take an integer that changes between iterations. The derivatives are correct, but the pattern is denser than it needs to be.
+- Custom derivative rules can still be missed. See [how to check](https://github.com/robfalck/tacitax/blob/main/docs/sparse-derivatives.md#custom-derivative-rules-can-be-missed).
+- Solves that don't converge give inaccurate derivatives, with no warning. Return a convergence flag and check it.
+
+## Miscellaneous
+
+- Document asdex's checks for catching wrong sparsity patterns [#14](https://github.com/robfalck/tacitax/pull/14)
+- Explain in the README when asdex alone is enough, and show the structure found inside a single solve [#12](https://github.com/robfalck/tacitax/pull/12)
+- Move the package from `src/tacitax` to `tacitax` in the repository [#9](https://github.com/robfalck/tacitax/pull/9)
+- Add scripts for maintainers that draw the logo and draft release notes [#11](https://github.com/robfalck/tacitax/pull/11)
+
+***********************************
 # Release Notes for tacitax 0.0.1
 
 Dec 19, 2026
