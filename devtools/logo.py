@@ -227,7 +227,7 @@ def main() -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     if suffix == ".svg":
-        out_path.write_text(svg_content, encoding="utf-8")
+        out_path.write_text(svg_content, encoding="utf-8", newline="\n")
     else:
         try:
             import cairosvg
