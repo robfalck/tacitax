@@ -18,6 +18,7 @@ FILLS = {
     "white": "#FFFFFF",
     "off-white": "#F1F5F9",
     "navy": "#000080",
+    "deep-navy": "#060A52",  # halfway between its neighbors
     "midnight-navy": "#0B1324",  # the outline, and the dark version's background
 }
 
@@ -65,7 +66,7 @@ COLUMN_T_GROUP = """
 
     <!-- Column Shaft, with the flutes cut out -->
     <path fill-rule="evenodd"
-          d="M 196 204 H 316 V 390 H 196 Z
+          d="M 196 204 H 316 V {shaft_bottom} H 196 Z
              M 216 223 A 5 5 0 0 1 226 223 V 371 A 5 5 0 0 1 216 371 Z
              M 240 223 A 5 5 0 0 1 250 223 V 371 A 5 5 0 0 1 240 371 Z
              M 262 223 A 5 5 0 0 1 272 223 V 371 A 5 5 0 0 1 262 371 Z
@@ -156,7 +157,7 @@ def main() -> None:
     parser.add_argument(
         "--transparent",
         action="store_true",
-        help="Leave out the background. Use the default on dark pages, and --light on light ones.",
+        help="Leave out the background. On light pages, also use --light or a dark --fill.",
     )
     parser.add_argument(
         "--fill",
@@ -217,6 +218,8 @@ def main() -> None:
         background = BACKGROUND.format(x=vb_x, y=vb_y, w=vb_w, h=vb_h, corner=corner, bg=bg)
 
     column = COLUMN_T_GROUP.format(
+        # Without an outline, overlap the base so that no gap shows between them.
+        shaft_bottom=390 if args.light else 394,
         col_fill=col_fill,
         col_stroke=col_stroke,
         col_sw=col_sw,

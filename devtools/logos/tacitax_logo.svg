@@ -4,9 +4,9 @@
   <title>Tacitax Logo</title>
   <!-- No background -->
 
-  <g fill="#F1F5F9"
-     stroke="#0B1324"
-     stroke-width="4"
+  <g fill="#060A52"
+     stroke="none"
+     stroke-width="0"
      stroke-linejoin="round"
      stroke-linecap="round">
 
@@ -47,7 +47,7 @@
 
     <!-- Column Shaft, with the flutes cut out -->
     <path fill-rule="evenodd"
-          d="M 196 204 H 316 V 390 H 196 Z
+          d="M 196 204 H 316 V 394 H 196 Z
              M 216 223 A 5 5 0 0 1 226 223 V 371 A 5 5 0 0 1 216 371 Z
              M 240 223 A 5 5 0 0 1 250 223 V 371 A 5 5 0 0 1 240 371 Z
              M 262 223 A 5 5 0 0 1 272 223 V 371 A 5 5 0 0 1 262 371 Z
