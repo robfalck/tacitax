@@ -13,6 +13,14 @@ TEXT_LEFT = 427  # tucks the "a" under the scroll
 LEFT, TOP, BOTTOM = 71, 108, 410
 MARGIN = 40
 
+FILLS = {
+    "none": "none",
+    "white": "#FFFFFF",
+    "off-white": "#F1F5F9",
+    "navy": "#000080",
+    "midnight-navy": "#0B1324",  # the outline, and the dark version's background
+}
+
 COLUMN_T_GROUP = """
   <g fill="{col_fill}"
      stroke="{col_stroke}"
@@ -150,10 +158,18 @@ def main() -> None:
         action="store_true",
         help="Leave out the background. Use the default on dark pages, and --light on light ones.",
     )
+    parser.add_argument(
+        "--fill",
+        choices=FILLS,
+        default="off-white",
+        help="Color inside the column and letters (default: off-white).",
+    )
     args = parser.parse_args()
 
     if args.size <= 0:
         parser.error("--size must be a positive integer")
+    if args.fill == "none" and not args.light:
+        parser.error("--fill none needs --light, because the dark version has no outline")
 
     out_path = args.output
     suffix = out_path.suffix.lower()
@@ -163,20 +179,17 @@ def main() -> None:
     elif suffix not in {".svg", ".png"}:
         parser.error(f"Unsupported output suffix '{suffix}'. Use .svg, .png, or omit the suffix.")
 
+    col_fill = text_fill = FILLS[args.fill]
     if args.light:
         bg = "#FFFFFF"
-        col_fill = "#F1F5F9"
         col_stroke = "#0B1324"
         col_sw = "4"
-        text_fill = "#F1F5F9"
         text_stroke = "#0B1324"
         text_sw = "4"
     else:
         bg = "#0B1324"
-        col_fill = "#F1F5F9"
         col_stroke = "none"
         col_sw = "0"
-        text_fill = "#F1F5F9"
         text_stroke = "none"
         text_sw = "0"
 
