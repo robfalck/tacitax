@@ -77,7 +77,7 @@ SVG_TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg"
      viewBox="0 0 {vb_w} {vb_h}" width="{out_w}" height="{out_h}"
      role="img" aria-label="Tacitax Logo">
   <title>Tacitax Logo</title>
-  <rect width="{vb_w}" height="{vb_h}" fill="{bg}"/>
+  <rect width="{vb_w}" height="{vb_h}" rx="{corner}" fill="{bg}"/>
 {column}
 {wordmark}
 </svg>
@@ -147,6 +147,7 @@ def main() -> None:
 
     if args.full:
         vb_w, vb_h = 1140, 512
+        corner = 0
         tx = -48
         wordmark = WORDMARK_BLOCK.format(
             text_fill=text_fill,
@@ -157,6 +158,7 @@ def main() -> None:
         out_w = round(args.size * (vb_w / vb_h))
     else:
         vb_w, vb_h = 512, 512
+        corner = 96
         tx = 0
         wordmark = ""
         out_w = out_h = args.size
@@ -178,6 +180,7 @@ def main() -> None:
             out_w=out_w,
             out_h=out_h,
             bg=bg,
+            corner=corner,
             column=column.rstrip(),
             wordmark=wordmark.rstrip(),
         ).strip()
