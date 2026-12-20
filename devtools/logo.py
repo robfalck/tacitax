@@ -168,7 +168,7 @@ def main() -> None:
         col_fill = "#FFFFFF"
         col_stroke = "#0B1324"
         col_sw = "4"
-        text_fill = "none"
+        text_fill = "#FFFFFF"
         text_stroke = "#0B1324"
         text_sw = "4"
     else:
@@ -179,9 +179,6 @@ def main() -> None:
         text_fill = "#F1F5F9"
         text_stroke = "none"
         text_sw = "0"
-
-    if args.transparent and args.light:
-        col_fill = "none"
 
     if args.full:
         outline, right = outline_text("acitax")
