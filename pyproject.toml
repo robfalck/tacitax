@@ -76,8 +76,10 @@ pyxdsm = ">=2.3"
 [tool.pixi.feature.dev.dependencies]
 ruff = ">=0.17,<0.18"
 uv = "*"
-# For writing the logo as a PNG.
+# For drawing the logo: PNG output, its font, and reading the font.
 cairosvg = "*"
+font-inter = "*"
+fonttools = "*"
 
 [tool.pixi.feature.dev.tasks]
 bump = "uv version --frozen --bump"

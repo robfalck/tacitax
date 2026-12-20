@@ -1,9 +1,20 @@
 import argparse
+import sys
 from pathlib import Path
 
+# The lettering is drawn as outlines, so it looks the same without the font installed.
+FONT = Path(sys.prefix) / "fonts" / "Inter-SemiBold.otf"
+FONT_SIZE = 250
+LETTER_SPACING = -6
+BASELINE = 390
+TEXT_LEFT = 427  # tucks the "a" under the scroll
+
+# The edges of the column, and the space around the full logo.
+LEFT, TOP, BOTTOM = 71, 108, 410
+MARGIN = 40
+
 COLUMN_T_GROUP = """
-  <g transform="translate({tx}, 0)"
-     fill="{col_fill}"
+  <g fill="{col_fill}"
      stroke="{col_stroke}"
      stroke-width="{col_sw}"
      stroke-linejoin="round"
@@ -44,16 +55,13 @@ COLUMN_T_GROUP = """
     <!-- Necking / Echinus Support -->
     <rect x="178" y="170" width="156" height="22" rx="4"/>
 
-    <!-- Column Shaft -->
-    <rect x="196" y="204" width="120" height="186"/>
-
-    <!-- Inner Fluting Lines -->
-    <g fill="{flute_fill}" stroke="{flute_stroke}" stroke-width="{flute_sw}">
-      <rect x="216" y="218" width="10" height="158" rx="5"/>
-      <rect x="240" y="218" width="10" height="158" rx="5"/>
-      <rect x="262" y="218" width="10" height="158" rx="5"/>
-      <rect x="286" y="218" width="10" height="158" rx="5"/>
-    </g>
+    <!-- Column Shaft, with the flutes cut out -->
+    <path fill-rule="evenodd"
+          d="M 196 204 H 316 V 390 H 196 Z
+             M 216 223 A 5 5 0 0 1 226 223 V 371 A 5 5 0 0 1 216 371 Z
+             M 240 223 A 5 5 0 0 1 250 223 V 371 A 5 5 0 0 1 240 371 Z
+             M 262 223 A 5 5 0 0 1 272 223 V 371 A 5 5 0 0 1 262 371 Z
+             M 286 223 A 5 5 0 0 1 296 223 V 371 A 5 5 0 0 1 286 371 Z"/>
 
     <!-- Column Base -->
     <path d="M 182 390 H 330 C 338 390, 342 396, 342 404 V 410
@@ -62,26 +70,54 @@ COLUMN_T_GROUP = """
 """
 
 WORDMARK_BLOCK = """
-  <text x="360" y="390"
-        font-family="'Inter', 'Space Grotesk', 'Montserrat', 'Helvetica Neue', Arial, sans-serif"
-        font-size="250"
-        font-weight="600"
-        letter-spacing="-6"
-        fill="{text_fill}"
+  <path fill="{text_fill}"
         stroke="{text_stroke}"
         stroke-width="{text_sw}"
-        stroke-linejoin="round">acitax</text>
+        stroke-linejoin="round"
+        d="{outline}"/>
 """
 
+BACKGROUND = '<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{corner}" fill="{bg}"/>'
+
 SVG_TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg"
-     viewBox="0 0 {vb_w} {vb_h}" width="{out_w}" height="{out_h}"
+     viewBox="{vb_x} {vb_y} {vb_w} {vb_h}" width="{out_w}" height="{out_h}"
      role="img" aria-label="Tacitax Logo">
   <title>Tacitax Logo</title>
-  <rect width="{vb_w}" height="{vb_h}" rx="{corner}" fill="{bg}"/>
+  {background}
 {column}
 {wordmark}
 </svg>
 """
+
+
+def outline_text(text):
+    """Return SVG path data for the text, and its right edge."""
+    try:
+        from fontTools.pens.boundsPen import BoundsPen
+        from fontTools.pens.svgPathPen import SVGPathPen
+        from fontTools.pens.transformPen import TransformPen
+        from fontTools.ttLib import TTFont
+    except ImportError as exc:
+        raise SystemExit("--full requires 'fonttools' (it is in pixi's dev environment)") from exc
+    if not FONT.exists():
+        raise SystemExit(f"--full requires {FONT} (it is in pixi's dev environment)")
+
+    font = TTFont(FONT)
+    glyphs, names = font.getGlyphSet(), font.getBestCmap()
+    scale = FONT_SIZE / font["head"].unitsPerEm
+    path = SVGPathPen(glyphs, ntos=lambda value: f"{value:.2f}".rstrip("0").rstrip("."))
+    bounds = BoundsPen(glyphs)
+    x = None
+    for char in text:
+        glyph = glyphs[names[ord(char)]]
+        if x is None:  # place the first letter by its ink, not its origin
+            first = BoundsPen(glyphs)
+            glyph.draw(first)
+            x = TEXT_LEFT - scale * first.bounds[0]
+        for pen in (path, bounds):
+            glyph.draw(TransformPen(pen, (scale, 0, 0, -scale, x, BASELINE)))
+        x += scale * glyph.width + LETTER_SPACING
+    return path.getCommands(), bounds.bounds[2]
 
 
 def main() -> None:
@@ -109,6 +145,11 @@ def main() -> None:
         action="store_true",
         help="Generate the light-mode thin black outline version on white (default: dark mode).",
     )
+    parser.add_argument(
+        "--transparent",
+        action="store_true",
+        help="Leave out the background. Use the default on dark pages, and --light on light ones.",
+    )
     args = parser.parse_args()
 
     if args.size <= 0:
@@ -127,9 +168,6 @@ def main() -> None:
         col_fill = "#FFFFFF"
         col_stroke = "#0B1324"
         col_sw = "4"
-        flute_fill = "#FFFFFF"
-        flute_stroke = "#0B1324"
-        flute_sw = "4"
         text_fill = "none"
         text_stroke = "#0B1324"
         text_sw = "4"
@@ -138,18 +176,20 @@ def main() -> None:
         col_fill = "#F1F5F9"
         col_stroke = "none"
         col_sw = "0"
-        flute_fill = "#0B1324"
-        flute_stroke = "none"
-        flute_sw = "0"
         text_fill = "#F1F5F9"
         text_stroke = "none"
         text_sw = "0"
 
+    if args.transparent and args.light:
+        col_fill = "none"
+
     if args.full:
-        vb_w, vb_h = 1085, 512
+        outline, right = outline_text("acitax")
+        vb_x, vb_y = LEFT - MARGIN, TOP - MARGIN
+        vb_w, vb_h = round(right + MARGIN - vb_x), BOTTOM + MARGIN - vb_y
         corner = 0
-        tx = -48
         wordmark = WORDMARK_BLOCK.format(
+            outline=outline,
             text_fill=text_fill,
             text_stroke=text_stroke,
             text_sw=text_sw,
@@ -157,30 +197,30 @@ def main() -> None:
         out_h = args.size
         out_w = round(args.size * (vb_w / vb_h))
     else:
-        vb_w, vb_h = 512, 512
+        vb_x, vb_y, vb_w, vb_h = 0, 0, 512, 512
         corner = 96
-        tx = 0
         wordmark = ""
         out_w = out_h = args.size
 
+    background = "<!-- No background -->"
+    if not args.transparent:
+        background = BACKGROUND.format(x=vb_x, y=vb_y, w=vb_w, h=vb_h, corner=corner, bg=bg)
+
     column = COLUMN_T_GROUP.format(
-        tx=tx,
         col_fill=col_fill,
         col_stroke=col_stroke,
         col_sw=col_sw,
-        flute_fill=flute_fill,
-        flute_stroke=flute_stroke,
-        flute_sw=flute_sw,
     )
 
     svg_content = (
         SVG_TEMPLATE.format(
+            vb_x=vb_x,
+            vb_y=vb_y,
             vb_w=vb_w,
             vb_h=vb_h,
             out_w=out_w,
             out_h=out_h,
-            bg=bg,
-            corner=corner,
+            background=background,
             column=column.rstrip(),
             wordmark=wordmark.rstrip(),
         ).strip()
