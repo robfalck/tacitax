@@ -13,21 +13,12 @@ TEXT_LEFT = 427  # tucks the "a" under the scroll
 LEFT, TOP, BOTTOM = 71, 108, 410
 MARGIN = 40
 
-FILLS = {
-    "none": "none",
-    "white": "#FFFFFF",
-    "off-white": "#F1F5F9",
-    "navy": "#000080",
-    "muted-navy": "#3A4F7A",  # close to the hue of midnight-navy
-    "midnight-navy": "#0B1324",  # the outline, and the dark version's background
-}
+# The logo's color and background, for light and dark pages.
+LIGHT = ("#3A4F7A", "#FFFFFF")  # muted navy on white
+DARK = ("#F1F5F9", "#0B1324")  # off-white on midnight navy
 
 COLUMN_T_GROUP = """
-  <g fill="{fill}"
-     stroke="{stroke}"
-     stroke-width="{stroke_width}"
-     stroke-linejoin="round"
-     stroke-linecap="round">
+  <g fill="{fill}">
 
     <!-- Top Abacus Bar -->
     <rect x="112" y="108" width="288" height="22" rx="4"/>
@@ -64,9 +55,9 @@ COLUMN_T_GROUP = """
     <!-- Necking / Echinus Support -->
     <rect x="178" y="170" width="156" height="22" rx="4"/>
 
-    <!-- Column Shaft, with the flutes cut out -->
+    <!-- Column Shaft, with the flutes cut out. It overlaps the base so no gap shows. -->
     <path fill-rule="evenodd"
-          d="M 196 204 H 316 V {shaft_bottom} H 196 Z
+          d="M 196 204 H 316 V 394 H 196 Z
              M 216 223 A 5 5 0 0 1 226 223 V 371 A 5 5 0 0 1 216 371 Z
              M 240 223 A 5 5 0 0 1 250 223 V 371 A 5 5 0 0 1 240 371 Z
              M 262 223 A 5 5 0 0 1 272 223 V 371 A 5 5 0 0 1 262 371 Z
@@ -79,11 +70,7 @@ COLUMN_T_GROUP = """
 """
 
 WORDMARK_BLOCK = """
-  <path fill="{fill}"
-        stroke="{stroke}"
-        stroke-width="{stroke_width}"
-        stroke-linejoin="round"
-        d="{outline}"/>
+  <path fill="{fill}" d="{outline}"/>
 """
 
 BACKGROUND = '<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{corner}" fill="{bg}"/>'
@@ -159,20 +146,10 @@ def main() -> None:
         action="store_true",
         help="Leave out the background.",
     )
-    parser.add_argument(
-        "--fill",
-        choices=FILLS,
-        help="Color of the column and letters (default: muted-navy with --light, else off-white). "
-        "With --light, the pale colors and none get an outline.",
-    )
     args = parser.parse_args()
 
     if args.size <= 0:
         parser.error("--size must be a positive integer")
-    if args.fill is None:
-        args.fill = "muted-navy" if args.light else "off-white"
-    if args.fill == "none" and not args.light:
-        parser.error("--fill none needs --light, because the dark version has no outline")
 
     out_path = args.output
     suffix = out_path.suffix.lower()
@@ -182,11 +159,7 @@ def main() -> None:
     elif suffix not in {".svg", ".png"}:
         parser.error(f"Unsupported output suffix '{suffix}'. Use .svg, .png, or omit the suffix.")
 
-    fill = FILLS[args.fill]
-    bg = "#FFFFFF" if args.light else FILLS["midnight-navy"]
-    # Pale colors need an outline to show up on a light page.
-    outlined = args.light and args.fill in {"none", "white", "off-white"}
-    stroke, stroke_width = (FILLS["midnight-navy"], 4) if outlined else ("none", 0)
+    fill, bg = LIGHT if args.light else DARK
 
     if args.full:
         outline, right = outline_text("acitax")
@@ -196,8 +169,6 @@ def main() -> None:
         wordmark = WORDMARK_BLOCK.format(
             outline=outline,
             fill=fill,
-            stroke=stroke,
-            stroke_width=stroke_width,
         )
         out_h = args.size
         out_w = round(args.size * (vb_w / vb_h))
@@ -212,11 +183,7 @@ def main() -> None:
         background = BACKGROUND.format(x=vb_x, y=vb_y, w=vb_w, h=vb_h, corner=corner, bg=bg)
 
     column = COLUMN_T_GROUP.format(
-        # Without an outline, overlap the base so that no gap shows between them.
-        shaft_bottom=390 if outlined else 394,
         fill=fill,
-        stroke=stroke,
-        stroke_width=stroke_width,
     )
 
     svg_content = (

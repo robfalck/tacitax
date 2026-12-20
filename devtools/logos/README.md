@@ -21,7 +21,7 @@ pixi run logo devtools/logos/tacitax_logo_full.png --full --light --transparent
 pixi run logo devtools/logos/tacitax_logo_full_dark.png --full --transparent
 ```
 
-For other colors and sizes, see `pixi run logo --help`. Use a name ending in `.svg` for an SVG. These
+For other sizes, see `pixi run logo --help`. Use a name ending in `.svg` for an SVG. These
 are PNGs because Chrome can draw the curves of an SVG with rough edges.
 
 The lettering is [Inter](https://rsms.me/inter/) SemiBold.
