@@ -40,8 +40,10 @@ def test_examples_run(page, capsys):
     with jax.enable_x64(False), warnings.catch_warnings():
         warnings.filterwarnings("error", message="Explicitly requested dtype")
         run_blocks(page, namespace)
-    # Whatever the examples print is shown on the page.
-    assert capsys.readouterr().out.strip() in page.read_text(encoding="utf-8")
+    # Whatever the examples print is shown on the page. asdex prints U+22C5 for a zero, but Consolas
+    # lacks it and the columns go out of line on GitHub, so the pages show U+00B7 instead.
+    printed = capsys.readouterr().out.strip().replace("\u22c5", "\u00b7")
+    assert printed in page.read_text(encoding="utf-8")
 
 
 def run_blocks(page, namespace):
