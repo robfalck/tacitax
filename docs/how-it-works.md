@@ -141,7 +141,8 @@ They can contain extra entries:
 - entries that cancel numerically, which structure alone cannot reveal
 - Hessian entries from solved unknowns that the function never uses
 - Hessian pairs where both variables appear in more than 32 equations
-- everything entering a `scan`, `while_loop` or `cond` that contains a solve
+- everything entering a `while_loop` or `cond` that contains a solve, or a `scan` where a solve takes
+  an integer that changes between iterations
 
 Extra entries cost time, not accuracy.
 

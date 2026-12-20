@@ -7,6 +7,7 @@ detection only, by a simple function with the same pattern. That pattern is foun
 structurally from the residual.
 """
 
+import contextlib
 import warnings
 from collections.abc import Callable
 from typing import Any
@@ -284,9 +285,14 @@ def _eval_eqns(eqns, env, curved):
         elif eqn.params.get("name") == MARKER:
             outvals = _solve_surrogate(*_body(eqn), invals, curved)
         elif _contains_marker(eqn):
+            outvals = None
             if eqn.primitive.name in _INLINE:
                 outvals = _eval(*_body(eqn), invals, curved)
-            else:
+            elif eqn.primitive.name == "scan":
+                # A solve may take an integer that is only known while the loop runs.
+                with contextlib.suppress(NotImplementedError):
+                    outvals = _scan_surrogate(eqn, invals, curved)
+            if outvals is None:
                 warnings.warn(
                     f"Implicit solve inside '{eqn.primitive.name}': assuming its outputs "
                     "depend on all of its inputs.",
@@ -399,6 +405,36 @@ def _solve_surrogate(jaxpr, consts, invals, curved):
     unknown = x.sum() > 0
     aux = [jnp.broadcast_to(unknown, v.aval.shape).astype(v.aval.dtype) for v in aux_vars]
     return [*u_parts, *aux, jnp.zeros(r_var.aval.shape, r_var.aval.dtype)]
+
+
+def _scan_surrogate(eqn, invals, curved):
+    """
+    Repeat a ``scan``, which includes ``lax.map``, with the solves in its body replaced.
+
+    asdex follows a scan one iteration at a time, so iterations that share nothing stay apart.
+    """
+    jaxpr, consts = _body(eqn)
+    n_const, n_carry, _ = (len(group) for group in eqn.params["ft_in"].unpack())
+    # The same in every iteration. Used directly, so that index arrays stay known.
+    fixed = invals[:n_const]
+
+    def body(carry, xs):
+        outs = [
+            jnp.asarray(out, v.aval.dtype) if isinstance(v, Literal) else out
+            for v, out in zip(
+                jaxpr.outvars, _eval(jaxpr, consts, [*fixed, *carry, *xs], curved), strict=True
+            )
+        ]
+        return outs[:n_carry], outs[n_carry:]
+
+    carry, ys = jax.lax.scan(
+        body,
+        invals[n_const : n_const + n_carry],
+        invals[n_const + n_carry :],
+        length=eqn.params["length"],
+        reverse=eqn.params["reverse"],
+    )
+    return [*carry, *ys]
 
 
 def _dense_surrogate(eqn, invals, curved):

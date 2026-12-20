@@ -142,13 +142,59 @@ def test_curved_solve_nested_in_linear_residual():
     assert as_dense(hessian_sparsity(lambda x: f(x).sum(), jnp.ones(3))).all()
 
 
-def test_scan_is_conservative():
+def test_cond_is_conservative():
     def fn(x):
-        return jax.lax.scan(lambda c, _: (curved(c), None), x, None, length=2)[0].sum()
+        return jax.lax.cond(x[0] > 0, linear, lambda x: x, x).sum()
 
-    with pytest.warns(UserWarning, match="scan"):
+    with pytest.warns(UserWarning, match="cond"):
         pattern = hessian_sparsity(fn, jnp.ones(3))
     assert as_dense(pattern).all()
+
+
+# Curved in its second input only, through an unknown that the first one uses.
+one_way = newton(lambda u, x: jnp.stack([3 * u[0] + u[1] - x[0], 2 * u[1] + u[1] ** 3 - x[1]]), 2)
+
+
+@pytest.mark.filterwarnings("error:Implicit solve inside")
+@pytest.mark.parametrize("solve", [linear, curved, one_way], ids=["linear", "curved", "one_way"])
+def test_lax_map_matches_vmap(solve):
+    n = 2 if solve is one_way else 3
+
+    def mapped(x, lam):
+        return lam @ jax.lax.map(solve, x.reshape(4, n)).ravel()
+
+    def batched(x, lam):
+        return lam @ jax.vmap(solve)(x.reshape(4, n)).ravel()
+
+    x, lam = jnp.linspace(0.2, 1.0, 4 * n), jnp.arange(1.0, 4 * n + 1)
+    pattern = as_dense(hessian_sparsity(mapped, x, lam))
+    np.testing.assert_array_equal(pattern, as_dense(hessian_sparsity(batched, x, lam)))
+    np.testing.assert_array_equal(pattern, true_pattern(mapped, 4 * n, lam))
+
+
+@pytest.mark.filterwarnings("error:Implicit solve inside")
+def test_lax_map_with_aux():
+    f = newton(cubic, 3, has_aux=True)
+
+    def fn(x):
+        u, aux = jax.lax.map(f, x.reshape(4, 3))
+        return jnp.where(aux["converged"][:, None], u, jnp.nan).ravel()
+
+    expected = np.kron(np.eye(4), np.ones((3, 3))).astype(bool)
+    np.testing.assert_array_equal(as_dense(jacobian_sparsity(fn, jnp.ones(12))), expected)
+
+
+@pytest.mark.filterwarnings("error:Implicit solve inside")
+def test_curvature_of_scan_with_carry():
+    def fn(x):
+        def step(carry, row):
+            carry = one_way(carry + row)
+            return carry, carry[0]
+
+        return jax.lax.scan(step, jnp.zeros(2), x.reshape(3, 2))[1].sum()
+
+    missed = true_pattern(fn, 6) & ~as_dense(hessian_sparsity(fn, jnp.ones(6)))
+    assert not missed.any()
 
 
 @pytest.mark.parametrize("seed", range(8))
