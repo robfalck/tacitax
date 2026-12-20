@@ -39,9 +39,6 @@ Issues = "https://github.com/robfalck/tacitax/issues"
 [project.optional-dependencies]
 test = ["pytest"]
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/tacitax"]
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
