@@ -167,10 +167,10 @@ def main() -> None:
         bg = "#FFFFFF"
         col_fill = "#F1F5F9"
         col_stroke = "#0B1324"
-        col_sw = "4"
+        col_sw = "6"
         text_fill = "#F1F5F9"
         text_stroke = "#0B1324"
-        text_sw = "4"
+        text_sw = "6"
     else:
         bg = "#0B1324"
         col_fill = "#F1F5F9"
