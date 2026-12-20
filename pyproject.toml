@@ -76,11 +76,21 @@ pyxdsm = ">=2.3"
 [tool.pixi.feature.dev.dependencies]
 ruff = ">=0.17,<0.18"
 uv = "*"
+# For drawing the logo: PNG output, its font, and reading the font.
+cairosvg = "*"
+font-inter = "*"
+fonttools = "*"
 
 [tool.pixi.feature.dev.tasks]
 bump = "uv version --frozen --bump"
 build = "uv build"
 ruff = "ruff"
+logo = { cmd = "python devtools/logos/logo.py", depends-on = ["_devtools"] }
+release-notes = { cmd = "python devtools/make_release_notes.py", depends-on = ["_devtools"] }
+
+# Stops the tasks above if the devtools folder is missing. The underscore hides it from lists.
+[tool.pixi.feature.dev.tasks._devtools]
+cmd = """python -c "import os, sys; os.path.isdir('devtools') or sys.exit('dev tools not available')" """
 
 [tool.pixi.environments]
 default = ["asdex1", "diagrams"]
@@ -111,3 +121,5 @@ select = [
 "tests/test_docs.py" = ["S102"]
 # This script runs fixed LaTeX and SVG commands from the pixi environment.
 "docs/images/sellar_xdsm.py" = ["S603", "S607"]
+# This one runs fixed GitHub CLI commands.
+"devtools/make_release_notes.py" = ["S603", "S607"]
