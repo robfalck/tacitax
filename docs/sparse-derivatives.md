@@ -159,22 +159,51 @@ Rules that only compute the true derivative in a better way are safe, because th
 own operations show the same dependence. Solves wrapped with `implicit` are safe too: tacitax
 handles their rule itself.
 
-If you use a custom rule you are unsure of, compare with a dense derivative at a typical point:
+If you use a custom rule you are unsure of, let asdex check the pattern. It compares products with
+random vectors, so it doesn't form the dense matrix. Here it catches the missing entries:
 
 ```python
+import asdex
+
 with jax.enable_x64(True):
-    bool(jnp.allclose(jacobian(constraints, x)(x).todense(), jax.jacfwd(constraints)(x)))  # => True
+    coloring = asdex.jacobian_coloring_from_sparsity(jacobian_sparsity(rounded, y))
+    try:
+        asdex.check_jacobian_correctness(rounded, y, coloring)
+    except asdex.VerificationError:
+        print("The pattern is missing entries")
 ```
 
-If they differ, pass the correct pattern yourself with `sparsity`:
+```
+The pattern is missing entries
+```
+
+asdex's error message asks you to report the problem to asdex. When a custom rule is the cause,
+pass the correct pattern yourself with `sparsity` instead:
 
 ```python
-from asdex import SparsityPattern
-
 with jax.enable_x64(True):
-    pattern = SparsityPattern.from_coo([0, 1], [0, 1], (2, 2))
+    pattern = asdex.SparsityPattern.from_coo([0, 1], [0, 1], (2, 2))
     jacobian(rounded, y, sparsity=pattern)(y).todense().tolist()  # => [[0.5, 0.0], [0.0, 0.5]]
 ```
+
+Hessians have their own check. Both take a function of one argument, so bind any others. A check
+that passes does nothing:
+
+```python
+from tacitax import hessian_sparsity
+
+with jax.enable_x64(True):
+    coloring = asdex.hessian_coloring_from_sparsity(hessian_sparsity(lagrangian, x, 1.0, lam))
+    asdex.check_hessian_correctness(lambda x: lagrangian(x, 1.0, lam), x, coloring)
+```
+
+Passing doesn't prove that the derivatives are right:
+
+- **It covers one point.** A missing entry that happens to be zero there goes unnoticed, so use a
+  typical, nonzero `x`.
+- **It can't tell whether a solve converged, or whether the residual matches its solver.** Both
+  sides of the comparison use the same implicit rule, so they agree even when it is wrong. Compare
+  with finite differences instead.
 
 This is [asdex issue 194](https://github.com/adrhill/asdex/issues/194).
 
